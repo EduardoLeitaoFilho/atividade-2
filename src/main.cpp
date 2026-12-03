@@ -4,9 +4,12 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 
 #include <iostream>
 #include <memory>
+#include <utility>
 #include <vector>
 
+#include "montapc/configuracao.hpp"
 #include "montapc/memoria.hpp"
+#include "montapc/overclockavel.hpp"
 #include "montapc/placa_mae.hpp"
 #include "montapc/processador.hpp"
 
@@ -39,6 +42,29 @@ int main() {
         for (const auto& peca : estoque) {
             std::cout << "  " << *peca << '\n';
         }
+    }
+
+    std::cout << "\n=== 2. os operadores ===\n";
+    {
+        auto cpu = std::make_unique<Processador>("Intel Core i7-13700K", 16, 3.4, 125);
+        std::cout << "  operator<<, de fabrica: " << *cpu << '\n';
+
+        Overclockavel& turbinavel = *cpu; // usa o processador pelo contrato de overclock
+        turbinavel.aplicarOverclock(0.6);
+        std::cout << "  operator<<, overclock : " << *cpu << '\n';
+
+        Configuracao pc;
+        pc += std::move(cpu);
+        pc += std::make_unique<Memoria>("Corsair Vengeance", 16, "DDR5");
+        pc += std::make_unique<Memoria>("Corsair Vengeance", 16, "DDR5");
+        pc += std::make_unique<PlacaMae>("Asus ROG Strix Z790", "LGA1700", 4);
+
+        std::cout << "  operator+=, configuracao com " << pc.size() << " pecas:\n";
+        for (const auto& peca : pc) {
+            std::cout << "    " << *peca << '\n';
+        }
+        std::cout << "  consumo total: " << pc.consumoTotalWatts()
+                  << " W | fonte recomendada: " << pc.fonteRecomendadaWatts() << " W\n";
     }
 
     std::cout << "\n=== 3. os contadores ===\n";
