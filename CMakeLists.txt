@@ -15,6 +15,9 @@ set(PORTAO_DE_AVISOS
 # As classes do dominio, numa biblioteca que nao conhece std::cout.
 add_library(montapc_classes STATIC
     src/componente.cpp
+    src/processador.cpp
+    src/memoria.cpp
+    src/placa_mae.cpp
 )
 target_include_directories(montapc_classes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(montapc_classes PRIVATE ${PORTAO_DE_AVISOS})
