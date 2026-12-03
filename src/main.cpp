@@ -7,6 +7,8 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 #include <utility>
 #include <vector>
 
+#include "montapc/contrato.hpp"
+
 #include "montapc/configuracao.hpp"
 #include "montapc/memoria.hpp"
 #include "montapc/overclockavel.hpp"
