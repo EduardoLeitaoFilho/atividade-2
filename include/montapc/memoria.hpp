@@ -17,6 +17,9 @@ public:
     // Consumo: cresce com a capacidade do modulo.
     int consumoWatts() const override;
 
+    // Retorna a capacidade do modulo, em GB.
+    int getCapacidadeGB() const;
+
 private:
     int capacidadeGB;
     std::string tipo;

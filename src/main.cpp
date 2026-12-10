@@ -4,6 +4,7 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 
 #include <iostream>
 #include <memory>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -78,6 +79,28 @@ int main() {
         mostrarContadores("dentro do escopo");
     }
     mostrarContadores("depois do escopo");
+
+    std::cout << "\n=== 4. os templates ===\n";
+    {
+        // O mesmo template, instanciado com dois T: a montagem mista e o banco de memoria.
+        Configuracao pc;
+        pc += std::make_unique<Processador>("AMD Ryzen 5 7600", 6, 3.8, 65);
+        pc += std::make_unique<PlacaMae>("Gigabyte B650M DS3H", "AM5", 4);
+        pc += std::make_unique<Memoria>("Kingston Fury Beast", 16, "DDR5");
+
+        BancoDeMemoria banco;
+        banco += std::make_unique<Memoria>("Corsair Vengeance", 16, "DDR5");
+        banco += std::make_unique<Memoria>("Corsair Vengeance", 16, "DDR5");
+
+        std::cout << "  ConfiguracaoDe<Componente>: " << pc.resumo() << '\n';
+        std::cout << "  ConfiguracaoDe<Memoria>   : " << banco.resumo() << '\n';
+        std::cout << "  sao o mesmo tipo? "
+                  << (std::is_same_v<ConfiguracaoDe<Componente>, ConfiguracaoDe<Memoria>> ? "sim" : "nao") << '\n';
+
+        // Cada classe herda de ContadorDeInstancias<ela mesma>, logo cada uma tem o seu contador.
+        std::cout << "  CRTP: Processador::vivos=" << Processador::vivos << " Memoria::vivos=" << Memoria::vivos
+                  << " PlacaMae::vivos=" << PlacaMae::vivos << '\n';
+    }
 
     std::cout << "vivos=" << totalVivos() << '\n';
     return 0;
