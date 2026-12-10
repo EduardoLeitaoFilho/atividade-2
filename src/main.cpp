@@ -15,20 +15,20 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 #include "montapc/placa_mae.hpp"
 #include "montapc/processador.hpp"
 
-// Soma os objetos vivos de todas as pecas concretas.
+// Soma os objetos vivos de todas as pecas concretas (um contador do CRTP por tipo).
 static int totalVivos() {
-    return Processador::vivos() + Memoria::vivos() + PlacaMae::vivos();
+    return Processador::vivos + Memoria::vivos + PlacaMae::vivos;
 }
 
 // Soma os objetos ja criados de todas as pecas concretas.
 static int totalCriados() {
-    return Processador::criados() + Memoria::criados() + PlacaMae::criados();
+    return Processador::criados + Memoria::criados + PlacaMae::criados;
 }
 
 // Imprime os contadores de cada peca concreta e o total.
 static void mostrarContadores(const char* momento) {
-    std::cout << "  " << momento << ": Processador=" << Processador::vivos()
-              << " Memoria=" << Memoria::vivos() << " PlacaMae=" << PlacaMae::vivos()
+    std::cout << "  " << momento << ": Processador=" << Processador::vivos
+              << " Memoria=" << Memoria::vivos << " PlacaMae=" << PlacaMae::vivos
               << " vivos=" << totalVivos() << " criados=" << totalCriados() << '\n';
 }
 
