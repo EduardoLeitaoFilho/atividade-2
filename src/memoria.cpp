@@ -13,3 +13,7 @@ int Memoria::consumoWatts() const {
     // Base de 3 W por modulo mais 1 W a cada 8 GB.
     return 3 + capacidadeGB / 8;
 }
+
+int Memoria::getCapacidadeGB() const {
+    return capacidadeGB;
+}
