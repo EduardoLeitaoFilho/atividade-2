@@ -10,14 +10,7 @@ Processador::Processador(std::string nomeModelo, int qtdNucleos, double clockFab
       nucleos(qtdNucleos),
       clockFabrica(clockFabricaGHz),
       clockAtual(clockFabricaGHz),
-      tdp(tdpWatts) {
-    ++totalVivos;
-    ++totalCriados;
-}
-
-Processador::~Processador() {
-    --totalVivos;
-}
+      tdp(tdpWatts) {}
 
 std::string Processador::especificacao() const {
     std::ostringstream texto;
@@ -41,12 +34,4 @@ void Processador::aplicarOverclock(double ghzExtra) {
 
 bool Processador::emOverclock() const {
     return clockAtual > clockFabrica;
-}
-
-int Processador::vivos() {
-    return totalVivos;
-}
-
-int Processador::criados() {
-    return totalCriados;
 }
