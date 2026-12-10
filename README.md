@@ -1,6 +1,7 @@
 # montapc — montador de PC
 
-Trabalho prático da Unidade II de Programação Orientada a Objetos (UFPB, 2026.2).
+Trabalho prático da Unidade II de Programação Orientada a Objetos (UFPB, 2026.2), estendido pelo
+exercício prático da Unidade III (templates e tratamento de erros, tag `v2.0`).
 
 ## O tema
 
@@ -33,13 +34,26 @@ make limpa      # apaga a pasta build/
 | `Processador` | CPU: núcleos, clock e TDP; aceita overclock | `final`, pública de `Componente` **e** de `Overclockavel` (R7, R8) |
 | `Memoria` | módulo de RAM: capacidade e tipo | `final`, pública de `Componente` (R7) |
 | `PlacaMae` | placa-mãe: soquete e slots de memória | `final`, pública de `Componente` (R7) |
-| `Configuracao` | a montagem: guarda as peças e recomenda a fonte | privada de `std::vector<std::unique_ptr<Componente>>` (R9) |
+| `ConfiguracaoDe<T>` | conjunto de peças do tipo `T`: guarda as peças, soma o consumo e recomenda a fonte | template; privada de `std::vector<std::unique_ptr<T>>` (R9, T1–T3) |
+| `ContadorDeInstancias<T>` | contadores `vivos`/`criados` de cada classe concreta | base CRTP, não virtual (R13, T4) |
 
 `Memoria` e `PlacaMae` são as duas concretas "simples". As duas existem porque o acervo polimórfico (R10)
 pede três objetos de tipos diferentes, e são peças de verdade de qualquer montagem.
 
-Os contadores `vivos`/`criados` (R13) ficam nas três classes concretas. O `contrato.hpp` (R14) tem 16
-`static_assert` e é incluído pelo `main.cpp`.
+`ConfiguracaoDe<T>` é usada com dois `T`: `Configuracao = ConfiguracaoDe<Componente>` (a montagem
+completa) e `BancoDeMemoria = ConfiguracaoDe<Memoria>` (os pentes de memória). Os contadores `vivos` e
+`criados` (R13) vêm de `ContadorDeInstancias<T>`, do qual cada classe concreta herda passando a si
+mesma. O `contrato.hpp` (R14) tem 16 `static_assert` e é incluído pelo `main.cpp`.
+
+### Tratamento de erros (Unidade III)
+
+| Arquivo | O que tem |
+|---|---|
+| `erro.hpp` | `enum class Recusa`, `descrever(Recusa)` e a hierarquia `ErroDeMontagem` (raiz, de `std::runtime_error`) → `PecaInvalida` (conteúdo) e `CatalogoInacessivel` (acesso) |
+| `catalogo.hpp` | `interpretarMemoria` (`std::variant`), `exigirMemoria` (exceção), `carregarCatalogo` (`std::optional`) e `carregarCatalogoOuLancar` (exceção) |
+
+Uma linha do catálogo descreve um módulo de memória no formato `modelo;capacidade;tipo`, por exemplo
+`Kingston Fury Beast;16;DDR5`.
 
 ## Saída de `make roda`
 
@@ -62,5 +76,23 @@ Os contadores `vivos`/`criados` (R13) ficam nas três classes concretas. O `cont
 === 3. os contadores ===
   dentro do escopo: Processador=1 Memoria=2 PlacaMae=1 vivos=4 criados=11
   depois do escopo: Processador=0 Memoria=0 PlacaMae=0 vivos=0 criados=11
+
+=== 4. os templates ===
+  ConfiguracaoDe<Componente>: 3 peca(s), 115 W, fonte recomendada 200 W
+  ConfiguracaoDe<Memoria>   : 2 peca(s), 10 W, 32 GB de RAM
+  sao o mesmo tipo? nao
+  CRTP: Processador::vivos=1 Memoria::vivos=3 PlacaMae::vivos=1
+
+=== 5. os erros ===
+  interpretarMemoria("Kingston Fury Beast;16;DDR5") -> ok, [Kingston Fury Beast] RAM 16 GB DDR5 | 5 W
+  interpretarMemoria("") -> recusado: linha vazia
+  interpretarMemoria("Kingston Fury Beast;16") -> recusado: a linha precisa de 3 campos: modelo;capacidade;tipo
+  interpretarMemoria("Kingston Fury Beast;dezesseis;DDR5") -> recusado: capacidade nao e numero
+  interpretarMemoria("Kingston Fury Beast;128;DDR5") -> recusado: capacidade fora de 4..64 GB
+  carregarCatalogo("catalogo/nao_existe.txt") -> nullopt
+  carregarCatalogoOuLancar("catalogo/nao_existe.txt") -> lancou: nao foi possivel ler o catalogo catalogo/nao_existe.txt: No such file or directory
+  par de promessas, mesma entrada "Kingston Fury Beast;16;DDR9":
+    interpretarMemoria -> respondeu: recusado, tipo de memoria desconhecido (use DDR4 ou DDR5)
+    exigirMemoria      -> lancou: peca invalida "Kingston Fury Beast;16;DDR9": tipo de memoria desconhecido (use DDR4 ou DDR5)
 vivos=0
 ```
