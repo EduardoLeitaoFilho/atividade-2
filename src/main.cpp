@@ -2,15 +2,22 @@
 de computadores. Cada peca de hardware e um Componente; uma Configuracao
 reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 
+#include <filesystem>
 #include <iostream>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "montapc/contrato.hpp"
 
+#include "montapc/catalogo.hpp"
 #include "montapc/configuracao.hpp"
+#include "montapc/erro.hpp"
 #include "montapc/memoria.hpp"
 #include "montapc/overclockavel.hpp"
 #include "montapc/placa_mae.hpp"
@@ -31,6 +38,17 @@ static void mostrarContadores(const char* momento) {
     std::cout << "  " << momento << ": Processador=" << Processador::vivos
               << " Memoria=" << Memoria::vivos << " PlacaMae=" << PlacaMae::vivos
               << " vivos=" << totalVivos() << " criados=" << totalCriados() << '\n';
+}
+
+// Mostra a resposta de interpretarMemoria para uma linha: o modulo lido ou o motivo da recusa.
+static void mostrarInterpretacao(std::string_view linha) {
+    const ResultadoDeMemoria resultado = interpretarMemoria(linha);
+    std::cout << "  interpretarMemoria(\"" << linha << "\") -> ";
+    if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
+        std::cout << "recusado: " << descrever(*motivo) << '\n';
+    } else {
+        std::cout << "ok, " << *std::get<std::unique_ptr<Memoria>>(resultado) << '\n';
+    }
 }
 
 int main() {
@@ -100,6 +118,43 @@ int main() {
         // Cada classe herda de ContadorDeInstancias<ela mesma>, logo cada uma tem o seu contador.
         std::cout << "  CRTP: Processador::vivos=" << Processador::vivos << " Memoria::vivos=" << Memoria::vivos
                   << " PlacaMae::vivos=" << PlacaMae::vivos << '\n';
+    }
+
+    std::cout << "\n=== 5. os erros ===\n";
+    {
+        // variant: uma linha boa e quatro recusadas, cada uma com o seu motivo.
+        mostrarInterpretacao("Kingston Fury Beast;16;DDR5");
+        mostrarInterpretacao("");
+        mostrarInterpretacao("Kingston Fury Beast;16");
+        mostrarInterpretacao("Kingston Fury Beast;dezesseis;DDR5");
+        mostrarInterpretacao("Kingston Fury Beast;128;DDR5");
+
+        // optional: o arquivo ausente e ausencia de resultado, nao erro.
+        const std::filesystem::path semCatalogo = "catalogo/nao_existe.txt";
+        const std::optional<std::string> catalogo = carregarCatalogo(semCatalogo);
+        std::cout << "  carregarCatalogo(\"" << semCatalogo.string() << "\") -> "
+                  << (catalogo ? "catalogo carregado" : "nullopt") << '\n';
+        try {
+            const std::string texto = carregarCatalogoOuLancar(semCatalogo);
+            std::cout << "  carregarCatalogoOuLancar -> " << texto.size() << " bytes\n";
+        } catch (const ErroDeMontagem& erro) {
+            std::cout << "  carregarCatalogoOuLancar(\"" << semCatalogo.string() << "\") -> lancou: " << erro.what()
+                      << '\n';
+        }
+
+        // O par de promessas, com a MESMA entrada ruim: uma responde, a outra lanca.
+        const std::string_view linhaRuim = "Kingston Fury Beast;16;DDR9";
+        std::cout << "  par de promessas, mesma entrada \"" << linhaRuim << "\":\n";
+        const ResultadoDeMemoria resposta = interpretarMemoria(linhaRuim);
+        if (const Recusa* motivo = std::get_if<Recusa>(&resposta)) {
+            std::cout << "    interpretarMemoria -> respondeu: recusado, " << descrever(*motivo) << '\n';
+        }
+        try {
+            const std::unique_ptr<Memoria> pente = exigirMemoria(linhaRuim);
+            std::cout << "    exigirMemoria      -> devolveu " << *pente << '\n';
+        } catch (const PecaInvalida& erro) {
+            std::cout << "    exigirMemoria      -> lancou: " << erro.what() << '\n';
+        }
     }
 
     std::cout << "vivos=" << totalVivos() << '\n';

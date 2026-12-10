@@ -1,0 +1,101 @@
+#include "montapc/catalogo.hpp"
+
+#include <fstream>
+#include <sstream>
+#include <utility>
+
+ResultadoDeMemoria interpretarMemoria(std::string_view linha) {
+    // Toda a validacao acontece ANTES de criar a Memoria: nada e alocado ate se saber
+    // que a linha serve, entao uma recusa nao deixa nada para desfazer.
+    if (linha.empty()) {
+        return Recusa::linhaVazia;
+    }
+
+    // Separa os tres campos: modelo;capacidade;tipo.
+    const std::size_t primeiro = linha.find(';');
+    if (primeiro == std::string_view::npos) {
+        return Recusa::camposErrados;
+    }
+    const std::size_t segundo = linha.find(';', primeiro + 1);
+    if (segundo == std::string_view::npos || linha.find(';', segundo + 1) != std::string_view::npos) {
+        return Recusa::camposErrados;
+    }
+    const std::string_view modelo = linha.substr(0, primeiro);
+    const std::string_view capacidade = linha.substr(primeiro + 1, segundo - primeiro - 1);
+    const std::string_view tipo = linha.substr(segundo + 1);
+    if (modelo.empty()) {
+        return Recusa::camposErrados;
+    }
+
+    // A capacidade tem de ser so digitos.
+    if (capacidade.empty()) {
+        return Recusa::capacidadeNaoNumerica;
+    }
+    for (const char c : capacidade) {
+        if (c < '0' || c > '9') {
+            return Recusa::capacidadeNaoNumerica;
+        }
+    }
+
+    // Modulos de desktop vao de 4 a 64 GB (mais de 2 digitos ja esta fora da faixa).
+    if (capacidade.size() > 2) {
+        return Recusa::capacidadeForaDaFaixa;
+    }
+    int gb = 0;
+    for (const char c : capacidade) {
+        gb = gb * 10 + (c - '0');
+    }
+    if (gb < 4 || gb > 64) {
+        return Recusa::capacidadeForaDaFaixa;
+    }
+
+    // O recomendador so trabalha com as plataformas atuais.
+    if (tipo != "DDR4" && tipo != "DDR5") {
+        return Recusa::tipoDesconhecido;
+    }
+
+    // So agora, com a linha validada, a peca e criada.
+    return std::make_unique<Memoria>(std::string(modelo), gb, std::string(tipo));
+}
+
+std::unique_ptr<Memoria> exigirMemoria(std::string_view linha) {
+    // Valida uma vez so, em interpretarMemoria, e converte a recusa em excecao.
+    ResultadoDeMemoria resultado = interpretarMemoria(linha);
+    if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
+        throw PecaInvalida(linha, *motivo);
+    }
+    return std::move(std::get<std::unique_ptr<Memoria>>(resultado));
+}
+
+std::optional<std::string> carregarCatalogo(const std::filesystem::path& caminho) {
+    // Sobrecarga com error_code: nao lanca, so responde se o arquivo existe.
+    std::error_code codigo;
+    if (!std::filesystem::exists(caminho, codigo)) {
+        return std::nullopt;
+    }
+    std::ifstream arquivo(caminho);
+    if (!arquivo) {
+        return std::nullopt;
+    }
+    std::ostringstream texto;
+    texto << arquivo.rdbuf();
+    return texto.str();
+}
+
+std::string carregarCatalogoOuLancar(const std::filesystem::path& caminho) {
+    std::error_code codigo;
+    if (!std::filesystem::exists(caminho, codigo)) {
+        // exists devolve false sem codigo quando o arquivo simplesmente nao existe.
+        if (!codigo) {
+            codigo = std::make_error_code(std::errc::no_such_file_or_directory);
+        }
+        throw CatalogoInacessivel(caminho, codigo);
+    }
+    std::ifstream arquivo(caminho);
+    if (!arquivo) {
+        throw CatalogoInacessivel(caminho, std::make_error_code(std::errc::permission_denied));
+    }
+    std::ostringstream texto;
+    texto << arquivo.rdbuf();
+    return texto.str();
+}
