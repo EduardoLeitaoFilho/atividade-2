@@ -152,6 +152,93 @@ virou erro, e o nome dele aparece entre colchetes:
 cc1plus: all warnings being treated as errors
 ```
 
+# Unidade III — o segundo front-end
+
+## O que o compilador disse
+
+As três quebras foram feitas de propósito, compiladas do zero com `rm -rf build && make GUI=ON` e
+desfeitas em seguida com `git checkout`. As mensagens abaixo foram copiadas do terminal.
+
+### Quebra 1: desligar o AUTOMOC
+
+No `CMakeLists.txt`, comentei `set(CMAKE_AUTOMOC ON)` dentro do `if(MONTAPC_GUI)`. A compilação dos
+`.cpp` passou: o erro só apareceu no link do `montapc_gui`. Sem o moc, ninguém gerou o código das
+funções que a macro `Q_OBJECT` declara (`metaObject`, `qt_metacast`, `qt_metacall`). Essas funções
+são virtuais, e por isso a tabela de virtuais (`vtable`) da `JanelaMontador` também nunca foi gerada.
+O construtor e o destrutor precisam dela:
+
+```
+/usr/bin/x86_64-linux-gnu-ld.bfd: CMakeFiles/montapc_gui.dir/gui/janela_montador.cpp.o: warning: relocation against `_ZTV14JanelaMontador' in read-only section `.text'
+/usr/bin/x86_64-linux-gnu-ld.bfd: CMakeFiles/montapc_gui.dir/gui/main.cpp.o: in function `JanelaMontador::~JanelaMontador()':
+main.cpp:(.text._ZN14JanelaMontadorD2Ev[_ZN14JanelaMontadorD5Ev]+0x13): undefined reference to `vtable for JanelaMontador'
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.cpp:(.text._ZN14JanelaMontadorD2Ev[_ZN14JanelaMontadorD5Ev]+0x21): undefined reference to `vtable for JanelaMontador'
+/usr/bin/x86_64-linux-gnu-ld.bfd: main.cpp:(.text._ZN14JanelaMontadorD2Ev[_ZN14JanelaMontadorD5Ev]+0x30): undefined reference to `vtable for JanelaMontador'
+/usr/bin/x86_64-linux-gnu-ld.bfd: CMakeFiles/montapc_gui.dir/gui/janela_montador.cpp.o: in function `JanelaMontador::JanelaMontador(QWidget*)':
+janela_montador.cpp:(.text+0x6b): undefined reference to `vtable for JanelaMontador'
+/usr/bin/x86_64-linux-gnu-ld.bfd: janela_montador.cpp:(.text+0x79): undefined reference to `vtable for JanelaMontador'
+/usr/bin/x86_64-linux-gnu-ld.bfd: CMakeFiles/montapc_gui.dir/gui/janela_montador.cpp.o:janela_montador.cpp:(.text+0x88): more undefined references to `vtable for JanelaMontador' follow
+/usr/bin/x86_64-linux-gnu-ld.bfd: warning: creating DT_TEXTREL in a PIE
+collect2: error: ld returned 1 exit status
+```
+
+### Quebra 2: inverter a ordem das bases
+
+Em `gui/janela_montador.hpp`, troquei `public QWidget, public Painel` por
+`public Painel, public QWidget`. O moc toma a **primeira** base como a base `QObject` da classe. O
+código que ele gerou passou a procurar o meta-objeto e as funções de meta-chamada em `Painel`, que é
+a interface pura do núcleo e não sabe nada de Qt. O erro aparece no arquivo gerado
+`moc_janela_montador.cpp`, não no nosso:
+
+```
+In file included from /home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/mocs_compilation.cpp:2:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:64:42: error: ‘staticMetaObject’ is not a member of ‘Painel’
+   64 |     QMetaObject::SuperData::link<Painel::staticMetaObject>(),
+      |                                          ^~~~~~~~~~~~~~~~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:64:59: error: no matching function for call to ‘QMetaObject::SuperData::link<<expression error> >()’
+   64 |     QMetaObject::SuperData::link<Painel::staticMetaObject>(),
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In member function ‘virtual void* JanelaMontador::qt_metacast(const char*)’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:99:20: error: ‘qt_metacast’ is not a member of ‘Painel’
+   99 |     return Painel::qt_metacast(_clname);
+      |                    ^~~~~~~~~~~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In member function ‘virtual int JanelaMontador::qt_metacall(QMetaObject::Call, int, void**)’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:104:19: error: ‘qt_metacall’ is not a member of ‘Painel’
+  104 |     _id = Painel::qt_metacall(_c, _id, _a);
+      |                   ^~~~~~~~~~~
+```
+
+### Quebra 3: herdar de duas classes `QObject`
+
+No mesmo cabeçalho, acrescentei uma classe de teste
+`class RotuloDeStatus : public QWidget, public QLabel { Q_OBJECT };`. Quem avisou primeiro foi o
+próprio moc. Depois o compilador recusou, porque `QLabel` também deriva de `QWidget`. A classe fica
+com dois subobjetos `QWidget` e dois `QObject`, e qualquer referência a eles é ambígua. Por causa do
+`-Werror` do portão, até o aviso `inaccessible-base` virou erro:
+
+```
+AutoMoc: /home/eduardo/poo/mini_sigaa/atividade 2/gui/janela_montador.hpp:18:1: warning: Class RotuloDeStatus inherits from two QObject subclasses QWidget and QLabel. This is not supported!
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/../../../gui/janela_montador.hpp:16:7: error: direct base ‘QWidget’ inaccessible in ‘RotuloDeStatus’ due to ambiguity [-Werror=inaccessible-base]
+   16 | class RotuloDeStatus : public QWidget, public QLabel {
+      |       ^~~~~~~~~~~~~~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In static member function ‘static void RotuloDeStatus::qt_static_metacall(QObject*, QMetaObject::Call, int, void**)’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:66:48: error: ‘QObject’ is an ambiguous base of ‘RotuloDeStatus’
+   66 |     auto *_t = static_cast<RotuloDeStatus *>(_o);
+      |                                                ^
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In member function ‘virtual const QMetaObject* RotuloDeStatus::metaObject() const’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:75:21: error: ‘QObject’ is an ambiguous base of ‘RotuloDeStatus’
+   75 |     return QObject::d_ptr->metaObject ? QObject::d_ptr->dynamicMetaObject() : &staticMetaObject;
+      |                     ^~~~~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In member function ‘virtual void* RotuloDeStatus::qt_metacast(const char*)’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:85:32: error: ‘QWidget’ is an ambiguous base of ‘RotuloDeStatus’
+   85 |     return QWidget::qt_metacast(_clname);
+      |            ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp: In member function ‘virtual int RotuloDeStatus::qt_metacall(QMetaObject::Call, int, void**)’:
+/home/eduardo/poo/mini_sigaa/atividade 2/build/montapc_gui_autogen/DMHXEJ42XS/moc_janela_montador.cpp:90:31: error: ‘QWidget’ is an ambiguous base of ‘RotuloDeStatus’
+   90 |     _id = QWidget::qt_metacall(_c, _id, _a);
+      |           ~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~
+cc1plus: all warnings being treated as errors
+```
+
 ## Uso de assistente de IA
 
 ### Unidade II
