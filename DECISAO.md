@@ -154,6 +154,69 @@ cc1plus: all warnings being treated as errors
 
 # Unidade III — o segundo front-end
 
+## 9. O que mudou de lugar?
+
+Nenhuma lógica de domínio precisou sair do `main` do terminal para o núcleo, pois o projeto já
+mantinha a biblioteca estática `montapc_classes` separada desde o primeiro commit de build (`1389182`,
+em 03/12/2026, na v1.0), à qual o executável `montapc` sempre se ligou. O que realmente mudou de lugar,
+no commit `d8514a2`, foi o contrário: código de apresentação do terminal que estava dentro do núcleo
+(`#include <ostream>` e o `operator<<` de `Componente`, antes em `componente.hpp` e `componente.cpp`)
+foi movido para `terminal/impressao.hpp` e `terminal/impressao.cpp`, deixando no núcleo apenas
+`Componente::ficha()`, que devolve `std::string`. Além disso, `src/main.cpp` foi movido para
+`terminal/main.cpp`, onde permaneceram funções exclusivas da demonstração em console, como
+`totalVivos()`. Já a interface `Painel` e o fluxo compartilhado de operações (`adicionarPente`,
+`exigirPente` e `importarCatalogo`) foram escritos diretamente no núcleo no commit `e8e5524`,
+permitindo ligar tanto o terminal quanto a GUI à mesma biblioteca sem duplicar regras.
+
+## 10. Como ligar e desligar a janela, e o Qt é procurado?
+
+A GUI é controlada no `CMakeLists.txt` pela opção `MONTAPC_GUI`, cujo valor padrão é `ON`. Para
+configurar e compilar com a interface gráfica ligada, executa-se
+`cmake -S . -B build-gui -DMONTAPC_GUI=ON` seguido de `cmake --build build-gui` (omitir a flag produz
+o mesmo efeito por ser o padrão), enquanto para desligá-la usa-se
+`cmake -S . -B build-cli -DMONTAPC_GUI=OFF` seguido de `cmake --build build-cli`. Quando `MONTAPC_GUI`
+está em `OFF`, o CMake não entra no bloco `if(MONTAPC_GUI)` que contém o
+`find_package(Qt6 REQUIRED COMPONENTS Widgets)`, o `CMAKE_AUTOMOC` e o executável `montapc_gui`; com
+isso, o `find_package` não é executado e o Qt nem sequer é procurado no sistema. Isso foi confirmado
+acrescentando `-DCMAKE_DISABLE_FIND_PACKAGE_Qt6=TRUE`, que proíbe o CMake de encontrar o Qt, como numa
+máquina sem ele: com `-DMONTAPC_GUI=OFF`, a configuração e a compilação passaram, só o `montapc` foi
+gerado e o cache não ficou com nenhuma entrada `Qt6`; com `-DMONTAPC_GUI=ON` e a mesma proibição, o
+CMake parou com `find_package for module Qt6 called with REQUIRED, but CMAKE_DISABLE_FIND_PACKAGE_Qt6
+is enabled`.
+
+## 11. Por que `new` sem `delete` não contradiz a posse?
+
+Isso não contradiz o que foi aprendido sobre posse, porque a disciplina de posse não proíbe `new`, mas
+exige que todo objeto alocado dinamicamente tenha um único dono responsável por destruí-lo de forma
+garantida. Assim como `std::unique_ptr` é uma disciplina de posse baseada em RAII, a árvore de objetos
+pai-filho do Qt (`QObject`) é outra, na qual o objeto pai assume a propriedade dos filhos e os destrói
+automaticamente quando sai de cena. No projeto, a fronteira entre as duas disciplinas fica em
+`JanelaMontador`, criada na pilha em `gui/main.cpp`. Do lado do Qt, `JanelaMontador` é dona dos sete
+widgets filhos criados com `new ...(this)` (`campoLinha`, `botaoAdicionar`, `botaoExigir`,
+`campoCatalogo`, `botaoCarregar`, `listaDePecas` e `rotuloStatus`) e do layout principal `coluna`, que
+por sua vez assume a posse dos sublayouts `linhaPente` e `linhaCatalogo` ao recebê-los com
+`addLayout`; os ponteiros guardados na classe servem apenas para acesso. Do lado do núcleo C++,
+`JanelaMontador` é dona por valor do membro `BancoDeMemoria banco` (`ConfiguracaoDe<Memoria>`, baseado
+em `std::vector<std::unique_ptr<Memoria>>`), que é o único dono de cada `Memoria` alocada via
+`std::make_unique`, enquanto `listaDePecas` apenas exibe o texto das fichas sem possuir as peças.
+
+## 12. Por que o Qt proíbe duas bases `QObject`?
+
+A proibição existe por uma razão do modelo de objetos do Qt, e não da linguagem. A herança virtual
+resolveria apenas o conflito técnico de memória, mas no Qt um `QObject` representa uma identidade
+única e indivisível, carregando nome, meta-objeto, um único pai, uma lista de filhos, conexões de
+sinais e slots e afinidade de thread. Ter duas bases `QObject` significaria duplicar toda essa
+estrutura em um objeto que deveria ser um só, abrindo espaço para dois pais distintos (com risco de
+destruição dupla), duas listas de filhos e ambiguidade na entrega de eventos e sinais. Foi o que a
+quebra 3 mostrou: com `class RotuloDeStatus : public QWidget, public QLabel`, o próprio moc avisou
+`Class RotuloDeStatus inherits from two QObject subclasses QWidget and QLabel. This is not supported!`
+e o compilador acusou `'QObject' is an ambiguous base of 'RotuloDeStatus'`. No projeto, isso aparece
+na declaração `class JanelaMontador final : public QWidget, public Painel`, em que apenas a primeira
+base (`QWidget`, que o moc exige como primeira base, como mostrou a quebra 2) deriva de `QObject`,
+enquanto `Painel` é uma interface pura de domínio sem `QObject`, e os demais componentes gráficos
+entram por composição como filhos na árvore da janela. É o caso do rótulo de status: em vez de a
+janela herdar também de `QLabel`, ela guarda um `QLabel* rotuloStatus` como filho.
+
 ## O que o compilador disse
 
 As três quebras foram feitas de propósito, compiladas do zero com `rm -rf build && make GUI=ON` e
