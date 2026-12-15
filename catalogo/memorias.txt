@@ -1,0 +1,5 @@
+Kingston Fury Beast;16;DDR5
+Corsair Vengeance;32;DDR5
+Crucial Ballistix;8;DDR4
+Modulo Generico;256;DDR5
+Kingston Fury Beast;16;DDR9

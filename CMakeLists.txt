@@ -25,6 +25,10 @@ target_include_directories(montapc_classes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/in
 target_compile_options(montapc_classes PRIVATE ${PORTAO_DE_AVISOS})
 
 # Front-end de terminal: o programa de demonstracao, que liga no nucleo.
-add_executable(montapc terminal/main.cpp terminal/impressao.cpp)
+add_executable(montapc
+    terminal/main.cpp
+    terminal/impressao.cpp
+    terminal/painel_terminal.cpp
+)
 target_link_libraries(montapc PRIVATE montapc_classes)
 target_compile_options(montapc PRIVATE ${PORTAO_DE_AVISOS})

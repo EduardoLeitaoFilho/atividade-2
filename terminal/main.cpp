@@ -24,6 +24,7 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 #include "montapc/processador.hpp"
 
 #include "impressao.hpp"
+#include "painel_terminal.hpp"
 
 // Soma os objetos vivos de todas as pecas concretas (um contador do CRTP por tipo).
 static int totalVivos() {
@@ -156,6 +157,20 @@ int main() {
             std::cout << "    exigirMemoria      -> devolveu " << *pente << '\n';
         } catch (const PecaInvalida& erro) {
             std::cout << "    exigirMemoria      -> lancou: " << erro.what() << '\n';
+        }
+    }
+
+    std::cout << "\n=== 6. o painel (o mesmo nucleo que a janela usa) ===\n";
+    {
+        // O nucleo avisa o Painel; aqui quem esta na frente e o terminal.
+        PainelDeTerminal painel;
+        BancoDeMemoria banco;
+        adicionarPente(banco, "Kingston Fury Beast;16;DDR5", painel);
+        adicionarPente(banco, "Kingston Fury Beast;16;DDR9", painel);
+        try {
+            importarCatalogo(banco, "catalogo/memorias.txt", painel);
+        } catch (const CatalogoInacessivel& erro) {
+            std::cout << "  [erro] " << erro.what() << '\n';
         }
     }
 
