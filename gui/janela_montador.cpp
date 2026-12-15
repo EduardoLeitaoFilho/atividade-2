@@ -23,6 +23,8 @@ JanelaMontador::JanelaMontador(QWidget* pai)
       rotuloStatus(new QLabel("banco vazio: digite um pente no formato modelo;capacidade;tipo", this)) {
     setWindowTitle("Montador de PC - banco de memoria");
     campoLinha->setPlaceholderText("modelo;capacidade;tipo  (ex.: Kingston Fury Beast;16;DDR5)");
+    // O resumo da importacao traz o motivo de cada recusa: o status quebra linha em vez de cortar.
+    rotuloStatus->setWordWrap(true);
 
     // Leiaute: uma coluna com duas linhas de controles, a lista e o status.
     auto* linhaPente = new QHBoxLayout;

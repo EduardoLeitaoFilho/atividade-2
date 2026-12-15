@@ -109,6 +109,8 @@ int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho
     int instalados = 0;
     int recusados = 0;
     int numeroDaLinha = 0;
+    // Motivo de cada linha recusada; vai inteiro no resumo final, para nenhum front-end perde-lo.
+    std::string motivosDasRecusas;
     std::size_t inicio = 0;
     while (inicio < todas.size()) {
         std::size_t fim = todas.find('\n', inicio);
@@ -129,8 +131,8 @@ int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho
 
         ResultadoDeMemoria resultado = interpretarMemoria(linha);
         if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
-            painel.mostrarStatus("linha " + std::to_string(numeroDaLinha) + " recusada: " +
-                                 std::string(descrever(*motivo)));
+            motivosDasRecusas += (recusados == 0 ? "" : "; ");
+            motivosDasRecusas += "linha " + std::to_string(numeroDaLinha) + ": " + std::string(descrever(*motivo));
             ++recusados;
         } else {
             banco += std::move(std::get<std::unique_ptr<Memoria>>(resultado));
@@ -138,8 +140,12 @@ int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho
         }
     }
     painel.mostrarPecas(banco);
-    painel.mostrarStatus("catalogo " + caminho.string() + ": " + std::to_string(instalados) +
-                         " pente(s) instalado(s), " + std::to_string(recusados) + " linha(s) recusada(s)");
+    std::string resumo = "catalogo " + caminho.string() + ": " + std::to_string(instalados) +
+                         " pente(s) instalado(s), " + std::to_string(recusados) + " linha(s) recusada(s)";
+    if (recusados > 0) {
+        resumo += " - " + motivosDasRecusas;
+    }
+    painel.mostrarStatus(resumo);
     return instalados;
 }
 
