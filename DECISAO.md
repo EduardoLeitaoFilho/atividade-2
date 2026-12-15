@@ -180,3 +180,25 @@ cc1plus: all warnings being treated as errors
 - **O que ele errou:**
   Não houve erros, mesmo conferindo manualmente e com a ajuda de outros LLMs (Gemini Neon e
   GPT Luna).
+
+### Unidade III — o segundo front-end
+
+- **Assistente:** Claude (Claude Code, modelo Claude Opus 5.5).
+- **Para quê:**
+  CMakeLists/Makefile, código e rascunhar este documento.
+
+- **O que ele errou:**
+  Encontrei três erros na minha revisão (manual e com a ajuda de outros LLMs) e os corrigi:
+  - No `Makefile`, `make verifica` e `make roda` sempre passavam `-DMONTAPC_GUI=ON` ao CMake.
+    Depois de um `make sem-gui`, eles religavam a janela, e numa máquina sem Qt falhavam no
+    `find_package`. Agora a opção só é passada quando pedida (`make GUI=OFF` ou `make GUI=ON`), e o
+    valor guardado no cache do `build/` é respeitado pelos outros alvos.
+  - Na importação do catálogo pela janela, cada linha recusada chamava `mostrarStatus`, mas o
+    resumo final sobrescrevia o `QLabel`, e os motivos das recusas sumiam. Agora `importarCatalogo`
+    junta a linha e o motivo de cada recusa (o mesmo texto de `descrever()`) no resumo final, e o
+    rótulo de status quebra linha (`setWordWrap(true)`). O terminal mostra o mesmo resumo.
+  - Uma pasta era aceita como arquivo de catálogo: `std::filesystem::exists` é verdadeiro para
+    diretórios, e no Linux o `std::ifstream` abre uma pasta sem falhar. Por isso `importarCatalogo("catalogo")`
+    terminava com "0 pente(s) instalado(s)" em vez de lançar exceção. Agora `carregarCatalogo` exige
+    `is_regular_file` e devolve `std::nullopt`, e `carregarCatalogoOuLancar` lança
+    `CatalogoInacessivel` com o código `is_a_directory`.
