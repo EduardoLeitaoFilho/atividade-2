@@ -5,9 +5,9 @@
 template <typename T>
 class ContadorDeInstancias {
 public:
-    // Quantos objetos de T existem agora.
+    // Numero de objetos de T que existem agora.
     inline static int vivos = 0;
-    // Quantos objetos de T ja foram criados no programa.
+    // Numero de objetos de T ja criados no programa.
     inline static int criados = 0;
 
 protected:

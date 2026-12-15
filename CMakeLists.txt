@@ -12,7 +12,7 @@ set(PORTAO_DE_AVISOS
     -Wformat=2 -Werror
 )
 
-# As classes do dominio, numa biblioteca que nao conhece std::cout.
+# O nucleo: as classes do dominio, numa biblioteca que nao conhece o terminal nem o Qt.
 add_library(montapc_classes STATIC
     src/componente.cpp
     src/processador.cpp
@@ -24,7 +24,7 @@ add_library(montapc_classes STATIC
 target_include_directories(montapc_classes PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(montapc_classes PRIVATE ${PORTAO_DE_AVISOS})
 
-# O programa de demonstracao, que liga na biblioteca.
-add_executable(montapc src/main.cpp)
+# Front-end de terminal: o programa de demonstracao, que liga no nucleo.
+add_executable(montapc terminal/main.cpp terminal/impressao.cpp)
 target_link_libraries(montapc PRIVATE montapc_classes)
 target_compile_options(montapc PRIVATE ${PORTAO_DE_AVISOS})

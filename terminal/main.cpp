@@ -23,6 +23,8 @@ reune as pecas escolhidas e recomenda a fonte de alimentacao. */
 #include "montapc/placa_mae.hpp"
 #include "montapc/processador.hpp"
 
+#include "impressao.hpp"
+
 // Soma os objetos vivos de todas as pecas concretas (um contador do CRTP por tipo).
 static int totalVivos() {
     return Processador::vivos + Memoria::vivos + PlacaMae::vivos;
