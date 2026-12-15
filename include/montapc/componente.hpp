@@ -1,6 +1,5 @@
 #pragma once
 
-#include <ostream>
 #include <string>
 
 // Peca de hardware generica: base abstrata de toda peca que entra num computador.
@@ -33,6 +32,3 @@ protected:
 private:
     std::string modelo;
 };
-
-// Escreve a ficha tecnica do componente no fluxo de saida.
-std::ostream& operator<<(std::ostream& saida, const Componente& peca);

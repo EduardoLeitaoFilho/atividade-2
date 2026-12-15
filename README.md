@@ -1,7 +1,8 @@
 # montapc — montador de PC
 
 Trabalho prático da Unidade II de Programação Orientada a Objetos (UFPB, 2026.2), estendido pelo
-exercício prático da Unidade III (templates e tratamento de erros, tag `v2.0`).
+exercício prático da Unidade III (templates e tratamento de erros, tag `v2.0`) e pelo exercício final
+da Unidade III (um segundo front-end, em Qt 6 Widgets, sobre o mesmo núcleo, tag `v3.0`).
 
 ## O tema
 
@@ -14,16 +15,55 @@ Uma `Configuracao` reúne as peças escolhidas para uma montagem, é dona delas 
 somado de todas, recomenda a potência da fonte de alimentação (consumo total com 50% de folga,
 arredondado para cima em múltiplos de 50 W).
 
+## Estrutura
+
+| Pasta | O que tem | Conhece |
+|---|---|---|
+| `include/montapc/`, `src/` | o núcleo: as classes do domínio, os erros, o catálogo e a interface `Painel`, compilados na biblioteca `montapc_classes` | só a biblioteca padrão; nada de terminal nem de Qt |
+| `terminal/` | o front-end de terminal (`montapc`): a demonstração, o `operator<<` e o `PainelDeTerminal` | o núcleo e `<iostream>` |
+| `gui/` | o front-end gráfico (`montapc_gui`): a `JanelaMontador` | o núcleo e o Qt 6 Widgets |
+| `catalogo/` | `memorias.txt`, um catálogo de exemplo com três linhas válidas e duas recusadas | — |
+
+Os dois front-ends se ligam à mesma biblioteca. O núcleo avisa o que aconteceu por um `Painel`, e cada
+front-end mostra à sua maneira: o terminal escreve no `std::cout`, a janela preenche a lista e o
+rótulo de status.
+
 ## Como compilar e rodar
 
-Pré-requisitos: CMake 3.16 ou superior, g++ com C++17 e make.
+Pré-requisitos: CMake 3.16 ou superior, g++ com C++17 e make. Para a janela, também o Qt 6 Widgets
+(no Ubuntu, o pacote `qt6-base-dev`). Sem o Qt, o terminal compila normalmente com `make sem-gui`.
 
 ```sh
-make            # configura e compila (pasta build/)
-make roda       # compila e executa a demonstração
-make verifica   # compila sob o portão de avisos (-Werror), roda e confere que a última linha é vivos=0
+make            # configura e compila o terminal e, com a janela ligada (o padrão), a janela (pasta build/)
+make sem-gui    # desliga a janela: só o núcleo e o terminal, e o Qt nem é procurado
+make GUI=ON     # religa a janela (make GUI=OFF é o mesmo que make sem-gui)
+make roda       # compila e executa a demonstração no terminal
+make roda-gui   # liga a janela, compila e abre
+make verifica   # compila sob o portão de avisos (-Werror), roda o terminal e confere que a última linha é vivos=0
 make limpa      # apaga a pasta build/
 ```
+
+A escolha fica guardada em `build/`: depois de um `make sem-gui`, `make`, `make roda` e `make verifica`
+continuam sem a janela até um `make GUI=ON`. Sem o Makefile, a opção é `MONTAPC_GUI` do CMake:
+
+```sh
+cmake -S . -B build -DMONTAPC_GUI=OFF   # ou ON
+cmake --build build
+```
+
+Rode os executáveis a partir desta pasta, porque o catálogo de exemplo é aberto pelo caminho relativo
+`catalogo/memorias.txt`. No WSL, se as letras da janela ficarem pequenas, aumente a escala com
+`QT_SCALE_FACTOR=1.5 ./build/montapc_gui`.
+
+## A janela
+
+| Controle | O que faz |
+|---|---|
+| campo da linha + **Adicionar** (ou Enter) | instala o pente digitado; se a linha for recusada, o motivo aparece no status |
+| **Exigir** | instala o pente pela versão que lança exceção; se a linha for recusada, a `PecaInvalida` vira um diálogo "Peca invalida" com o motivo |
+| campo do catálogo + **Carregar catalogo** | importa todos os pentes válidos do arquivo; o status mostra o resumo com a linha e o motivo de cada recusa. Se o arquivo não existir ou for uma pasta, a `CatalogoInacessivel` vira um diálogo "Catalogo inacessivel" |
+| lista | as fichas dos pentes instalados no `BancoDeMemoria` |
+| status | o resumo do banco (peças, consumo e GB de RAM) ou a última recusa |
 
 ## As classes
 
@@ -43,17 +83,28 @@ pede três objetos de tipos diferentes, e são peças de verdade de qualquer mon
 `ConfiguracaoDe<T>` é usada com dois `T`: `Configuracao = ConfiguracaoDe<Componente>` (a montagem
 completa) e `BancoDeMemoria = ConfiguracaoDe<Memoria>` (os pentes de memória). Os contadores `vivos` e
 `criados` (R13) vêm de `ContadorDeInstancias<T>`, do qual cada classe concreta herda passando a si
-mesma. O `contrato.hpp` (R14) tem 16 `static_assert` e é incluído pelo `main.cpp`.
+mesma. O `contrato.hpp` (R14) tem 16 `static_assert` e é incluído pelo `terminal/main.cpp`.
 
 ### Tratamento de erros (Unidade III)
 
 | Arquivo | O que tem |
 |---|---|
 | `erro.hpp` | `enum class Recusa`, `descrever(Recusa)` e a hierarquia `ErroDeMontagem` (raiz, de `std::runtime_error`) → `PecaInvalida` (conteúdo) e `CatalogoInacessivel` (acesso) |
-| `catalogo.hpp` | `interpretarMemoria` (`std::variant`), `exigirMemoria` (exceção), `carregarCatalogo` (`std::optional`) e `carregarCatalogoOuLancar` (exceção) |
+| `catalogo.hpp` | `interpretarMemoria` (`std::variant`), `exigirMemoria` (exceção), `carregarCatalogo` (`std::optional`) e `carregarCatalogoOuLancar` (exceção); e, para os front-ends, `adicionarPente`, `exigirPente` e `importarCatalogo`, que avisam um `Painel` |
 
 Uma linha do catálogo descreve um módulo de memória no formato `modelo;capacidade;tipo`, por exemplo
 `Kingston Fury Beast;16;DDR5`.
+
+### Os front-ends (exercício final da Unidade III)
+
+| Classe | Papel | Forma de herança |
+|---|---|---|
+| `Painel` (núcleo) | contrato de quem mostra o banco de memória ao usuário: `mostrarPecas` e `mostrarStatus` | interface pura, sem dados |
+| `PainelDeTerminal` (`terminal/`) | escreve as peças e o status no `std::cout` | `final`, pública de `Painel` |
+| `JanelaMontador` (`gui/`) | a janela: dona dos widgets pela árvore de objetos do Qt e do `BancoDeMemoria` por valor | `final`, pública de `QWidget` (primeiro, como o moc exige) **e** de `Painel` |
+
+As ligações usam a forma moderna do `connect`, com ponteiro para membro, e o `CMAKE_AUTOMOC` gera o
+código do `Q_OBJECT`. O texto do domínio (`std::string`) só vira `QString` dentro da `JanelaMontador`.
 
 ## Saída de `make roda`
 
@@ -94,5 +145,17 @@ Uma linha do catálogo descreve um módulo de memória no formato `modelo;capaci
   par de promessas, mesma entrada "Kingston Fury Beast;16;DDR9":
     interpretarMemoria -> respondeu: recusado, tipo de memoria desconhecido (use DDR4 ou DDR5)
     exigirMemoria      -> lancou: peca invalida "Kingston Fury Beast;16;DDR9": tipo de memoria desconhecido (use DDR4 ou DDR5)
+
+=== 6. o painel (o mesmo nucleo que a janela usa) ===
+  [pecas] 1 pente(s) no banco:
+    [Kingston Fury Beast] RAM 16 GB DDR5 | 5 W
+  [status] 1 peca(s), 5 W, 16 GB de RAM
+  [status] recusado: tipo de memoria desconhecido (use DDR4 ou DDR5)
+  [pecas] 4 pente(s) no banco:
+    [Kingston Fury Beast] RAM 16 GB DDR5 | 5 W
+    [Kingston Fury Beast] RAM 16 GB DDR5 | 5 W
+    [Corsair Vengeance] RAM 32 GB DDR5 | 7 W
+    [Crucial Ballistix] RAM 8 GB DDR4 | 4 W
+  [status] catalogo catalogo/memorias.txt: 3 pente(s) instalado(s), 2 linha(s) recusada(s) - linha 4: capacidade fora de 4..64 GB; linha 5: tipo de memoria desconhecido (use DDR4 ou DDR5)
 vivos=0
 ```

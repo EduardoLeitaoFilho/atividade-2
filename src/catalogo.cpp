@@ -68,9 +68,10 @@ std::unique_ptr<Memoria> exigirMemoria(std::string_view linha) {
 }
 
 std::optional<std::string> carregarCatalogo(const std::filesystem::path& caminho) {
-    // Sobrecarga com error_code: nao lanca, so responde se o arquivo existe.
+    // Sobrecarga com error_code: nao lanca, so responde se ha um arquivo comum ali.
+    // (exists nao basta: uma pasta "existe", e abrir uma pasta com ifstream nao falha no Linux.)
     std::error_code codigo;
-    if (!std::filesystem::exists(caminho, codigo)) {
+    if (!std::filesystem::is_regular_file(caminho, codigo)) {
         return std::nullopt;
     }
     std::ifstream arquivo(caminho);
@@ -82,12 +83,81 @@ std::optional<std::string> carregarCatalogo(const std::filesystem::path& caminho
     return texto.str();
 }
 
+bool adicionarPente(BancoDeMemoria& banco, std::string_view linha, Painel& painel) {
+    ResultadoDeMemoria resultado = interpretarMemoria(linha);
+    if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
+        // A traducao do motivo e uma so, aqui no nucleo, para qualquer front-end.
+        painel.mostrarStatus("recusado: " + std::string(descrever(*motivo)));
+        return false;
+    }
+    banco += std::move(std::get<std::unique_ptr<Memoria>>(resultado));
+    painel.mostrarPecas(banco);
+    painel.mostrarStatus(banco.resumo());
+    return true;
+}
+
+void exigirPente(BancoDeMemoria& banco, std::string_view linha, Painel& painel) {
+    // Se exigirMemoria lancar, nada foi instalado: o banco fica como estava.
+    banco += exigirMemoria(linha);
+    painel.mostrarPecas(banco);
+    painel.mostrarStatus(banco.resumo());
+}
+
+int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho, Painel& painel) {
+    const std::string texto = carregarCatalogoOuLancar(caminho);
+    const std::string_view todas = texto;
+    int instalados = 0;
+    int recusados = 0;
+    int numeroDaLinha = 0;
+    // Motivo de cada linha recusada; vai inteiro no resumo final, para nenhum front-end perde-lo.
+    std::string motivosDasRecusas;
+    std::size_t inicio = 0;
+    while (inicio < todas.size()) {
+        std::size_t fim = todas.find('\n', inicio);
+        if (fim == std::string_view::npos) {
+            fim = todas.size();
+        }
+        std::string_view linha = todas.substr(inicio, fim - inicio);
+        inicio = fim + 1;
+        ++numeroDaLinha;
+
+        // Aceita arquivo salvo no Windows (\r\n) e ignora linhas em branco.
+        if (!linha.empty() && linha.back() == '\r') {
+            linha.remove_suffix(1);
+        }
+        if (linha.empty()) {
+            continue;
+        }
+
+        ResultadoDeMemoria resultado = interpretarMemoria(linha);
+        if (const Recusa* motivo = std::get_if<Recusa>(&resultado)) {
+            motivosDasRecusas += (recusados == 0 ? "" : "; ");
+            motivosDasRecusas += "linha " + std::to_string(numeroDaLinha) + ": " + std::string(descrever(*motivo));
+            ++recusados;
+        } else {
+            banco += std::move(std::get<std::unique_ptr<Memoria>>(resultado));
+            ++instalados;
+        }
+    }
+    painel.mostrarPecas(banco);
+    std::string resumo = "catalogo " + caminho.string() + ": " + std::to_string(instalados) +
+                         " pente(s) instalado(s), " + std::to_string(recusados) + " linha(s) recusada(s)";
+    if (recusados > 0) {
+        resumo += " - " + motivosDasRecusas;
+    }
+    painel.mostrarStatus(resumo);
+    return instalados;
+}
+
 std::string carregarCatalogoOuLancar(const std::filesystem::path& caminho) {
     std::error_code codigo;
-    if (!std::filesystem::exists(caminho, codigo)) {
-        // exists devolve false sem codigo quando o arquivo simplesmente nao existe.
+    if (!std::filesystem::is_regular_file(caminho, codigo)) {
+        // Sem codigo do sistema: o caminho existe mas nao e arquivo comum (uma pasta), ou nao existe.
         if (!codigo) {
-            codigo = std::make_error_code(std::errc::no_such_file_or_directory);
+            std::error_code ignorado;
+            codigo = std::filesystem::is_directory(caminho, ignorado)
+                         ? std::make_error_code(std::errc::is_a_directory)
+                         : std::make_error_code(std::errc::no_such_file_or_directory);
         }
         throw CatalogoInacessivel(caminho, codigo);
     }
