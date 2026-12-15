@@ -1,27 +1,31 @@
 # Makefile fino: so chama o CMake.
-BUILD := build
-EXE   := $(BUILD)/montapc
-GUI   := $(BUILD)/montapc_gui
+BUILD   := build
+EXE     := $(BUILD)/montapc
+EXE_GUI := $(BUILD)/montapc_gui
+
+# A GUI so e ligada ou desligada quando se pede: make GUI=ON ou make GUI=OFF.
+# Sem GUI=..., o CMake mantem a escolha ja guardada em build/ (na primeira vez, ligada).
+OPCAO_GUI := $(if $(GUI),-DMONTAPC_GUI=$(GUI),)
 
 .PHONY: all sem-gui roda roda-gui verifica limpa
 
-# make: configura e compila o nucleo e os dois front-ends (montapc e montapc_gui)
+# make: configura e compila o nucleo e os front-ends (montapc e, com a GUI ligada, montapc_gui)
 all:
-	cmake -S . -B $(BUILD) -DMONTAPC_GUI=ON
+	cmake -S . -B $(BUILD) $(OPCAO_GUI)
 	cmake --build $(BUILD)
 
-# make sem-gui: so o nucleo e o terminal; o Qt nao e procurado
+# make sem-gui: so o nucleo e o terminal; o Qt nao e procurado (e continua desligado nos proximos make)
 sem-gui:
-	cmake -S . -B $(BUILD) -DMONTAPC_GUI=OFF
-	cmake --build $(BUILD)
+	$(MAKE) all GUI=OFF
 
 # make roda: compila e executa a demonstracao no terminal
 roda: all
 	./$(EXE)
 
-# make roda-gui: compila e abre a janela
-roda-gui: all
-	./$(GUI)
+# make roda-gui: liga a GUI, compila e abre a janela
+roda-gui:
+	$(MAKE) all GUI=ON
+	./$(EXE_GUI)
 
 # make verifica: compila com -Werror, roda o terminal e confere que a ultima linha e vivos=0
 verifica: all
