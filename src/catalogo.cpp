@@ -68,9 +68,10 @@ std::unique_ptr<Memoria> exigirMemoria(std::string_view linha) {
 }
 
 std::optional<std::string> carregarCatalogo(const std::filesystem::path& caminho) {
-    // Sobrecarga com error_code: nao lanca, so responde se o arquivo existe.
+    // Sobrecarga com error_code: nao lanca, so responde se ha um arquivo comum ali.
+    // (exists nao basta: uma pasta "existe", e abrir uma pasta com ifstream nao falha no Linux.)
     std::error_code codigo;
-    if (!std::filesystem::exists(caminho, codigo)) {
+    if (!std::filesystem::is_regular_file(caminho, codigo)) {
         return std::nullopt;
     }
     std::ifstream arquivo(caminho);
@@ -144,10 +145,13 @@ int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho
 
 std::string carregarCatalogoOuLancar(const std::filesystem::path& caminho) {
     std::error_code codigo;
-    if (!std::filesystem::exists(caminho, codigo)) {
-        // exists devolve false sem codigo quando o arquivo simplesmente nao existe.
+    if (!std::filesystem::is_regular_file(caminho, codigo)) {
+        // Sem codigo do sistema: o caminho existe mas nao e arquivo comum (uma pasta), ou nao existe.
         if (!codigo) {
-            codigo = std::make_error_code(std::errc::no_such_file_or_directory);
+            std::error_code ignorado;
+            codigo = std::filesystem::is_directory(caminho, ignorado)
+                         ? std::make_error_code(std::errc::is_a_directory)
+                         : std::make_error_code(std::errc::no_such_file_or_directory);
         }
         throw CatalogoInacessivel(caminho, codigo);
     }
