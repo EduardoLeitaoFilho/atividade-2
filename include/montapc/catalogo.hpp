@@ -36,6 +36,7 @@ bool adicionarPente(BancoDeMemoria& banco, std::string_view linha, Painel& paine
 // Instala no banco o pente descrito pela linha; lanca PecaInvalida (e o banco nao muda) se ela nao servir.
 void exigirPente(BancoDeMemoria& banco, std::string_view linha, Painel& painel);
 
-// Instala no banco todos os pentes validos do arquivo do catalogo, avisando o painel de cada recusa.
-// Lanca CatalogoInacessivel se nao conseguir ler o arquivo. Devolve quantos pentes foram instalados.
+// Instala no banco todos os pentes validos do arquivo do catalogo. O painel recebe as pecas e um resumo
+// com a linha e o motivo de cada recusa. Lanca CatalogoInacessivel se nao conseguir ler o arquivo.
+// Devolve quantos pentes foram instalados.
 int importarCatalogo(BancoDeMemoria& banco, const std::filesystem::path& caminho, Painel& painel);
