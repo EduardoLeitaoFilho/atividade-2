@@ -1,19 +1,29 @@
 # Makefile fino: so chama o CMake.
 BUILD := build
 EXE   := $(BUILD)/montapc
+GUI   := $(BUILD)/montapc_gui
 
-.PHONY: all roda verifica limpa
+.PHONY: all sem-gui roda roda-gui verifica limpa
 
-# make: configura e compila
+# make: configura e compila o nucleo e os dois front-ends (montapc e montapc_gui)
 all:
-	cmake -S . -B $(BUILD)
+	cmake -S . -B $(BUILD) -DMONTAPC_GUI=ON
 	cmake --build $(BUILD)
 
-# make roda: compila e executa a demonstracao
+# make sem-gui: so o nucleo e o terminal; o Qt nao e procurado
+sem-gui:
+	cmake -S . -B $(BUILD) -DMONTAPC_GUI=OFF
+	cmake --build $(BUILD)
+
+# make roda: compila e executa a demonstracao no terminal
 roda: all
 	./$(EXE)
 
-# make verifica: compila com -Werror, roda e confere que a ultima linha e vivos=0
+# make roda-gui: compila e abre a janela
+roda-gui: all
+	./$(GUI)
+
+# make verifica: compila com -Werror, roda o terminal e confere que a ultima linha e vivos=0
 verifica: all
 	./$(EXE) > $(BUILD)/saida.txt
 	@ultima="$$(tail -n 1 $(BUILD)/saida.txt)"; \
